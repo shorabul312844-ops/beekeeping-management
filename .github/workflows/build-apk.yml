@@ -1,0 +1,38 @@
+name: Build Beekeeping Management APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+      - name: Setup Flutter project & build APK
+        run: |
+          cp app_main.dart /tmp/app_main.dart
+          flutter create --project-name beekeeping_management --org com.example.beekeeping --overwrite .
+          cp /tmp/app_main.dart lib/main.dart
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+
+          p = Path("lib/main.dart")
+          code = p.read_text(encoding="utf-8")
+          code = re.sub(r"\.withValues\(\s*alpha\s*:\s*([^)]+)\)", r".withOpacity(\1)", code)
+          code = re.sub(r"\binitialValue\s*:", "value:", code)
+          p.write_text(code, encoding="utf-8")
+          EOF
+          flutter pub get
+          flutter build apk --release --no-tree-shake-icons
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bi-kiping-management-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
